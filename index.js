@@ -7,8 +7,16 @@ const port = process.env.PORT || 5000;
 const cors = require("cors");
 const { createRemoteJWKSet, jwtVerify } = require("jose-cjs");
 const uri = `mongodb+srv://${process.env.DB_USERNAME}:${process.env.DB_PASSWORD}@cluster0.tfpkery.mongodb.net/?appName=Cluster0`;
+const allowedOrigin = process.env.CLIENT_URL || "http://localhost:3000";
+app.use(
+  cors({
+    origin: allowedOrigin,
+    credentials: true, // Crucial for letting headers pass cross-domain safely
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
 
-app.use(cors());
 app.use(express.json());
 
 app.get("/", (req, res) => {
@@ -24,7 +32,9 @@ const client = new MongoClient(uri, {
   },
 });
 
-const JWKS = createRemoteJWKSet(new URL("http://localhost:3000/api/auth/jwks"));
+const JWKS = createRemoteJWKSet(
+  new URL(`${process.env.CLIENT_URL || "http://localhost:3000"}/api/auth/jwks`),
+);
 
 const verifyToken = async (req, res, next) => {
   const authHeader = req?.headers.authorization;
@@ -48,13 +58,13 @@ const verifyToken = async (req, res, next) => {
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
-    await client.connect();
+    // await client.connect();
 
     const database = client.db("petnest");
     const usersCollection = database.collection("pets");
     const adoptionsCollection = database.collection("adoptions");
 
-    app.get("/pets", verifyToken, async (req, res) => {
+    app.get("/pets", async (req, res) => {
       try {
         const { name, species } = req.query;
         let query = {};
@@ -135,7 +145,7 @@ async function run() {
       }
     });
 
-    app.get("/adoptions", verifyToken, async (req, res) => {
+    app.get("/adoptions", async (req, res) => {
       try {
         const result = await adoptionsCollection.find().toArray();
         res.send(result);
@@ -264,7 +274,7 @@ async function run() {
     });
 
     // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
+    // await client.db("admin").command({ ping: 1 });
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!",
     );
